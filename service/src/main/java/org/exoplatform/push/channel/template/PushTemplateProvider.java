@@ -91,6 +91,18 @@ import org.exoplatform.social.notification.plugin.SpaceInvitationPlugin;
 public class PushTemplateProvider extends TemplateProvider {
   private static final Log LOG = ExoLogger.getLogger(PushTemplateProvider.class);
 
+  /**
+   * The key of the {@link TemplateContext} entry naming the user a rendered
+   * notification is addressed to. The content links of the rich text a template
+   * renders show the title of their target only for that user, and a restricted
+   * label when the context names none. It holds the value of
+   * {@code MailTemplateContentTransformerService.RECIPIENT_KEY}
+   * (social-component-notification), which the transformer reads; it is a
+   * literal so that this module compiles against a social release that does
+   * not declare that constant.
+   */
+  private static final String RECIPIENT_KEY = "RECIPIENT";
+
   private static final String ACCEPT_INVITATION_TO_CONNECT = "social/intranet-notification/confirmInvitationToConnect";
   private static final String REFUSE_INVITATION_TO_CONNECT = "social/intranet-notification/ignoreInvitationToConnect";
   private static final String MESSAGE_JSON_FILE_NAME = "message.json";
@@ -145,7 +157,7 @@ public class PushTemplateProvider extends TemplateProvider {
       }
       String pluginId = notification.getKey().getId();
 
-      TemplateContext templateContext = TemplateContext.newChannelInstance(getChannelKey(), pluginId, language);
+      TemplateContext templateContext = newTemplateContext(pluginId, notification, language);
       templateContext.put("isIntranet", "true");
       Calendar cal = Calendar.getInstance();
       cal.setTimeInMillis(notification.getLastModifiedDate());
@@ -310,7 +322,7 @@ public class PushTemplateProvider extends TemplateProvider {
 
       String pluginId = notification.getKey().getId();
 
-      TemplateContext templateContext = TemplateContext.newChannelInstance(getChannelKey(), pluginId, language);
+      TemplateContext templateContext = newTemplateContext(pluginId, notification, language);
       templateContext.put("isIntranet", "true");
       Calendar cal = Calendar.getInstance();
       cal.setTimeInMillis(notification.getLastModifiedDate());
@@ -373,7 +385,7 @@ public class PushTemplateProvider extends TemplateProvider {
       NotificationInfo notification = ctx.getNotificationInfo();
       String language = getLanguage(notification);
 
-      TemplateContext templateContext = TemplateContext.newChannelInstance(getChannelKey(), notification.getKey().getId(), language);
+      TemplateContext templateContext = newTemplateContext(notification.getKey().getId(), notification, language);
 
       String activityId = notification.getValueOwnerParameter(SocialNotificationUtils.ACTIVITY_ID.getKey());
       ExoSocialActivity activity = Utils.getActivityManager().getActivity(activityId);
@@ -436,7 +448,7 @@ public class PushTemplateProvider extends TemplateProvider {
       NotificationInfo notification = ctx.getNotificationInfo();
       String language = getLanguage(notification);
       String pluginId = notification.getKey().getId();
-      TemplateContext templateContext = TemplateContext.newChannelInstance(getChannelKey(), pluginId, language);
+      TemplateContext templateContext = newTemplateContext(pluginId, notification, language);
 
       String activityId = notification.getValueOwnerParameter(SocialNotificationUtils.ACTIVITY_ID.getKey());
       ExoSocialActivity activity = Utils.getActivityManager().getActivity(activityId);
@@ -499,7 +511,7 @@ public class PushTemplateProvider extends TemplateProvider {
       NotificationInfo notification = ctx.getNotificationInfo();
 
       String language = getLanguage(notification);
-      TemplateContext templateContext = TemplateContext.newChannelInstance(getChannelKey(), notification.getKey().getId(), language);
+      TemplateContext templateContext = newTemplateContext(notification.getKey().getId(), notification, language);
 
       String remoteId = notification.getValueOwnerParameter(SocialNotificationUtils.REMOTE_ID.getKey());
       Identity identity = Utils.getIdentityManager().getOrCreateIdentity(OrganizationIdentityProvider.NAME, remoteId, true);
@@ -533,7 +545,7 @@ public class PushTemplateProvider extends TemplateProvider {
       NotificationInfo notification = ctx.getNotificationInfo();
 
       String language = getLanguage(notification);
-      TemplateContext templateContext = TemplateContext.newChannelInstance(getChannelKey(), notification.getKey().getId(), language);
+      TemplateContext templateContext = newTemplateContext(notification.getKey().getId(), notification, language);
 
       String activityId = notification.getValueOwnerParameter(SocialNotificationUtils.ACTIVITY_ID.getKey());
       ExoSocialActivity activity = Utils.getActivityManager().getActivity(activityId);
@@ -576,7 +588,7 @@ public class PushTemplateProvider extends TemplateProvider {
       NotificationInfo notification = ctx.getNotificationInfo();
 
       String language = getLanguage(notification);
-      TemplateContext templateContext = TemplateContext.newChannelInstance(getChannelKey(), notification.getKey().getId(), language);
+      TemplateContext templateContext = newTemplateContext(notification.getKey().getId(), notification, language);
 
       String activityId = notification.getValueOwnerParameter(SocialNotificationUtils.ACTIVITY_ID.getKey());
       ExoSocialActivity activity = Utils.getActivityManager().getActivity(activityId);
@@ -625,7 +637,7 @@ public class PushTemplateProvider extends TemplateProvider {
       NotificationInfo notification = ctx.getNotificationInfo();
 
       String language = getLanguage(notification);
-      TemplateContext templateContext = TemplateContext.newChannelInstance(getChannelKey(), notification.getKey().getId(), language);
+      TemplateContext templateContext = newTemplateContext(notification.getKey().getId(), notification, language);
 
       String sender = notification.getValueOwnerParameter("sender");
       String status = notification.getValueOwnerParameter("status");
@@ -664,7 +676,7 @@ public class PushTemplateProvider extends TemplateProvider {
       NotificationInfo notification = ctx.getNotificationInfo();
 
       String language = getLanguage(notification);
-      TemplateContext templateContext = TemplateContext.newChannelInstance(getChannelKey(), notification.getKey().getId(), language);
+      TemplateContext templateContext = newTemplateContext(notification.getKey().getId(), notification, language);
 
       String status = notification.getValueOwnerParameter("status");
       String spaceId = notification.getValueOwnerParameter(SocialNotificationUtils.SPACE_ID.getKey());
@@ -705,7 +717,7 @@ public class PushTemplateProvider extends TemplateProvider {
       NotificationInfo notification = ctx.getNotificationInfo();
 
       String language = getLanguage(notification);
-      TemplateContext templateContext = TemplateContext.newChannelInstance(getChannelKey(), notification.getKey().getId(), language);
+      TemplateContext templateContext = newTemplateContext(notification.getKey().getId(), notification, language);
 
       String status = notification.getValueOwnerParameter("status");
       String spaceId = notification.getValueOwnerParameter(SocialNotificationUtils.SPACE_ID.getKey());
@@ -757,6 +769,23 @@ public class PushTemplateProvider extends TemplateProvider {
 
   private String getActivityTitle(ExoSocialActivity activity) {
     return Utils.getActivityManager().getActivityTitle(activity);
+  }
+
+  /**
+   * Creates the template context of a push notification, naming the user it is
+   * addressed to so that the content links of the rich text it renders are
+   * resolved for that user.
+   *
+   * @param pluginId the id of the plugin whose template is processed
+   * @param notification the notification the message is built for
+   * @param language the language of the recipient
+   * @return a new {@link TemplateContext} on the push channel naming the
+   *         notification's recipient
+   */
+  private TemplateContext newTemplateContext(String pluginId, NotificationInfo notification, String language) {
+    TemplateContext templateContext = TemplateContext.newChannelInstance(getChannelKey(), pluginId, language);
+    templateContext.put(RECIPIENT_KEY, notification.getTo());
+    return templateContext;
   }
 
 }
