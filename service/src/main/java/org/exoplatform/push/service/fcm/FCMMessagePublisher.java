@@ -27,6 +27,7 @@ import com.google.api.client.util.ArrayMap;
 import com.google.api.client.util.PemReader;
 import com.google.api.client.util.SecurityUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.text.StringEscapeUtils;
 import org.apache.http.HttpHeaders;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.CloseableHttpResponse;
@@ -160,9 +161,9 @@ public class FCMMessagePublisher implements MessagePublisher {
             .append("  \"message\": {");
     if (StringUtils.isNotBlank(message.getDeviceType()) && message.getDeviceType().equals("android")) {
       requestBody.append("    \"data\": {")
-              .append("      \"title\": \"").append(message.getTitle().replaceAll("\"", "\\\\\"")).append("\",")
-              .append("      \"body\": \"").append(messageBody).append("\",")
-              .append("      \"url\": \"").append(message.getUrl()).append("\"")
+              .append("      \"title\": \"").append(StringEscapeUtils.escapeJson(message.getTitle())).append("\",")
+              .append("      \"body\": \"").append(StringEscapeUtils.escapeJson(messageBody)).append("\",")
+              .append("      \"url\": \"").append(StringEscapeUtils.escapeJson(message.getUrl())).append("\"")
               .append("    },");
       if (fcmMessageExpirationTime != null) {
         requestBody
@@ -172,11 +173,11 @@ public class FCMMessagePublisher implements MessagePublisher {
       }
     } else {
       requestBody.append("    \"data\": {")
-              .append("      \"url\": \"").append(message.getUrl()).append("\"")
+              .append("      \"url\": \"").append(StringEscapeUtils.escapeJson(message.getUrl())).append("\"")
               .append("    },")
               .append("    \"notification\": {")
-              .append("      \"title\": \"").append(message.getTitle().replaceAll("\\<[^>]*>", "").replaceAll("\"", "\\\\\"")).append("\",")
-              .append("      \"body\": \"").append((Jsoup.parse(convertHtml(messageBody)).wholeText()).trim()).append("\"")
+              .append("      \"title\": \"").append(StringEscapeUtils.escapeJson(message.getTitle().replaceAll("\\<[^>]*>", ""))).append("\",")
+              .append("      \"body\": \"").append(StringEscapeUtils.escapeJson(Jsoup.parse(convertHtml(messageBody)).wholeText().trim())).append("\"")
               .append("    },");
       String expirationHeader = "";
       if (fcmMessageExpirationTime != null) {
@@ -240,15 +241,15 @@ public class FCMMessagePublisher implements MessagePublisher {
 	    return html;
 	Document document = Jsoup.parse(html);
 	document.outputSettings(new Document.OutputSettings().prettyPrint(false));
-	document.select("br").append("\\n");
-	document.select("p").prepend("\\n\\n");
+	document.select("br").append("\n");
+	document.select("p").prepend("\n\n");
 	return document.html();
   }
 
   /**
    * Process the notification message body:
    * * replace images by a text "inline image"
-   * * escape double quotes
+   * The body is escaped for JSON when the request is written.
    *
    * @param message The raw message body
    * @return The transformed message body
@@ -266,8 +267,6 @@ public class FCMMessagePublisher implements MessagePublisher {
 
     String messageBody = message.getBody();
     messageBody = SocialNotificationUtils.processImageTitle(messageBody, resourceBundle.getString("Notification.push.label.InlineImage"));
-    messageBody = messageBody.replaceAll("\"", "\\\\\"");
-
     return messageBody;
   }
 
