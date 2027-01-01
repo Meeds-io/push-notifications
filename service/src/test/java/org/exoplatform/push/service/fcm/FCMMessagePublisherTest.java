@@ -37,7 +37,7 @@ import org.apache.http.message.BasicStatusLine;
 import org.exoplatform.commons.api.notification.service.WebNotificationService;
 import org.exoplatform.services.resources.ResourceBundleService;
 import org.json.JSONObject;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -650,7 +650,7 @@ public class FCMMessagePublisherTest {
   /**
    * @param request a request sent to Firebase
    * @return its body, refused first by a strict parser when it isn't valid
-   *         JSON: org.json accepts a raw tab in a text
+   *         JSON: org.json accepts a raw tab in a text, and text after the end
    */
   private static JSONObject readStrictly(HttpPost request) throws IOException {
     String body = IOUtils.toString(request.getEntity().getContent(), "UTF-8");
