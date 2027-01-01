@@ -37,6 +37,7 @@ import org.apache.http.message.BasicStatusLine;
 import org.exoplatform.commons.api.notification.service.WebNotificationService;
 import org.exoplatform.services.resources.ResourceBundleService;
 import org.json.JSONObject;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -368,12 +369,12 @@ public class FCMMessagePublisherTest {
     messagePublisher.send(new Message("mary", "token2", "ios", title, body, url));
 
     verify(httpClient, times(2)).execute(reqArgs.capture());
-    JSONObject android = new JSONObject(IOUtils.toString(reqArgs.getAllValues().get(0).getEntity().getContent(), "UTF-8"));
+    JSONObject android = readStrictly(reqArgs.getAllValues().get(0));
     JSONObject data = android.getJSONObject("message").getJSONObject("data");
     assertEquals(title, data.getString("title"));
     assertEquals(body, data.getString("body"));
     assertEquals(url, data.getString("url"));
-    JSONObject ios = new JSONObject(IOUtils.toString(reqArgs.getAllValues().get(1).getEntity().getContent(), "UTF-8"));
+    JSONObject ios = readStrictly(reqArgs.getAllValues().get(1));
     JSONObject notification = ios.getJSONObject("message").getJSONObject("notification");
     assertEquals(title, notification.getString("title"));
     assertEquals("Share C:\\new\t\"plan\" \"v2\" <all>\nde l'équipe", notification.getString("body"));
@@ -409,12 +410,12 @@ public class FCMMessagePublisherTest {
     messagePublisher.send(new Message("mary", "token2", "ios", "ACME", body, url));
 
     verify(httpClient, times(2)).execute(reqArgs.capture());
-    JSONObject android = new JSONObject(IOUtils.toString(reqArgs.getAllValues().get(0).getEntity().getContent(), "UTF-8"));
+    JSONObject android = readStrictly(reqArgs.getAllValues().get(0));
     JSONObject data = android.getJSONObject("message").getJSONObject("data");
     assertEquals("ACME", data.getString("title"));
     assertEquals(body, data.getString("body"));
     assertEquals(url, data.getString("url"));
-    JSONObject ios = new JSONObject(IOUtils.toString(reqArgs.getAllValues().get(1).getEntity().getContent(), "UTF-8"));
+    JSONObject ios = readStrictly(reqArgs.getAllValues().get(1));
     JSONObject notification = ios.getJSONObject("message").getJSONObject("notification");
     assertEquals("ACME", notification.getString("title"));
     assertEquals("Anna Müller sent you a kudos: \"Bravo\"\nÉquipe R&D\n\nMerci !", notification.getString("body"));
@@ -645,4 +646,16 @@ public class FCMMessagePublisherTest {
     initParams.addParameter(messageExpirationTimeParam);
     return initParams;
   }
+
+  /**
+   * @param request a request sent to Firebase
+   * @return its body, refused first by a strict parser when it isn't valid
+   *         JSON: org.json accepts a raw tab in a text
+   */
+  private static JSONObject readStrictly(HttpPost request) throws IOException {
+    String body = IOUtils.toString(request.getEntity().getContent(), "UTF-8");
+    new ObjectMapper().readTree(body);
+    return new JSONObject(body);
+  }
+
 }
